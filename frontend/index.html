@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Marketing Campaign Planner</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="app">
+
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">✦</div>
+                <div>
+                    <h2>Campaign AI</h2>
+                    <span>MARKETING PLANNER</span>
+                </div>
+            </div>
+
+            <nav>
+                <a href="#dashboard" class="nav-link active">
+                    <span>▦</span> Nouvelle campagne
+                </a>
+                <a href="#campaign-result" class="nav-link">
+                    <span>▤</span> Calendrier éditorial
+                </a>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="status-indicator"></div>
+                <span>Assistant IA local</span>
+                <small>Ollama · n8n</small>
+            </div>
+        </aside>
+
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <p class="breadcrumb">Workspace / Marketing</p>
+                    <h1>AI Marketing Campaign Planner</h1>
+                </div>
+                <div class="topbar-badge">
+                    <span class="status-indicator"></span>
+                    Agent prêt
+                </div>
+            </header>
+
+            <section id="dashboard" class="welcome-section">
+                <div>
+                    <p class="eyebrow">VOTRE ASSISTANT MARKETING INTELLIGENT</p>
+                    <h2>Transformez votre brief en<br> stratégie de contenu.</h2>
+                    <p class="welcome-description">
+                        Décrivez votre campagne. L'agent IA planifie les publications,
+                        génère les contenus et prépare un calendrier pour validation humaine.
+                    </p>
+                </div>
+                <div class="welcome-decoration">✦</div>
+            </section>
+
+            <section class="form-section">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">ÉTAPE 01</p>
+                        <h2>Brief marketing</h2>
+                        <p>Renseignez les informations de votre campagne.</p>
+                    </div>
+                </div>
+
+                <form id="campaign-form">
+
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="brand">Nom de la marque *</label>
+                            <input id="brand" name="brand" type="text"
+                                   placeholder="Ex. NAYA" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="industry">Secteur d'activité *</label>
+                            <input id="industry" name="industry" type="text"
+                                   placeholder="Ex. Mode écoresponsable" required>
+                        </div>
+
+                        <div class="field full-width">
+                            <label for="product">Produit ou service *</label>
+                            <textarea id="product" name="product" rows="2"
+                                      placeholder="Décrivez votre produit ou service..."
+                                      required></textarea>
+                        </div>
+
+                        <div class="field full-width">
+                            <label for="target_audience">Public cible *</label>
+                            <input id="target_audience" name="target_audience"
+                                   type="text"
+                                   placeholder="Ex. Femmes et hommes de 20 à 35 ans"
+                                   required>
+                        </div>
+
+                        <div class="field full-width">
+                            <label for="objective">Objectif de la campagne *</label>
+                            <textarea id="objective" name="objective" rows="2"
+                                      placeholder="Ex. Développer la notoriété et générer des ventes"
+                                      required></textarea>
+                        </div>
+
+                        <div class="field full-width">
+                            <label>Plateformes de diffusion *</label>
+                            <div class="platform-options">
+                                <label class="platform-option">
+                                    <input type="checkbox" name="platforms"
+                                           value="Instagram" checked>
+                                    <span>Instagram</span>
+                                </label>
+                                <label class="platform-option">
+                                    <input type="checkbox" name="platforms"
+                                           value="Facebook" checked>
+                                    <span>Facebook</span>
+                                </label>
+                                <label class="platform-option">
+                                    <input type="checkbox" name="platforms"
+                                           value="TikTok" checked>
+                                    <span>TikTok</span>
+                                </label>
+                                <label class="platform-option">
+                                    <input type="checkbox" name="platforms"
+                                           value="LinkedIn">
+                                    <span>LinkedIn</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label for="campaign_duration">Durée de la campagne *</label>
+                            <select id="campaign_duration" name="campaign_duration" required>
+                                <option value="15 jours">15 jours</option>
+                                <option value="30 jours" selected>30 jours</option>
+                                <option value="45 jours">45 jours</option>
+                                <option value="60 jours">60 jours</option>
+                                <option value="90 jours">90 jours</option>
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label for="publication_frequency">Fréquence de publication *</label>
+                            <select id="publication_frequency"
+                                    name="publication_frequency" required>
+                                <option value="1 publication par semaine">
+                                    1 publication / semaine
+                                </option>
+                                <option value="2 publications par semaine">
+                                    2 publications / semaine
+                                </option>
+                                <option value="3 publications par semaine" selected>
+                                    3 publications / semaine
+                                </option>
+                                <option value="4 publications par semaine">
+                                    4 publications / semaine
+                                </option>
+                                <option value="5 publications par semaine">
+                                    5 publications / semaine
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label for="campaign_start_date">Date de début *</label>
+                            <input id="campaign_start_date" name="campaign_start_date"
+                                   type="date" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="budget">Budget (MAD)</label>
+                            <input id="budget" name="budget" type="number"
+                                   min="0" placeholder="Ex. 5000">
+                        </div>
+
+                        <div class="field full-width">
+                            <label for="tone">Ton de communication *</label>
+                            <input id="tone" name="tone" type="text"
+                                   placeholder="Ex. Moderne, naturel, élégant et inspirant"
+                                   required>
+                        </div>
+                    </div>
+
+                    <div class="form-footer">
+                        <p>* Champs obligatoires</p>
+                        <button type="submit" id="generate-button">
+                            <span>✦</span>
+                            Générer ma campagne
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <section id="loading-section" class="loading-section hidden">
+                <div class="loader"></div>
+                <h3>Votre agent IA travaille...</h3>
+                <p>Analyse du brief, planification et génération des contenus.</p>
+            </section>
+
+            <section id="campaign-result" class="result-section hidden">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">ÉTAPE 02</p>
+                        <h2>Votre calendrier éditorial</h2>
+                        <p>Voici les publications proposées par votre agent IA.</p>
+                    </div>
+                    <span id="validation-badge" class="result-badge"></span>
+                </div>
+
+                <div id="campaign-summary" class="campaign-summary"></div>
+
+                <div id="calendar-container" class="calendar-container"></div>
+
+                <div class="approval-panel">
+                    <div>
+                        <p class="eyebrow">ÉTAPE 03</p>
+                        <h3>Validation humaine</h3>
+                        <p>
+                            Vérifiez les contenus générés avant de prendre
+                            votre décision.
+                        </p>
+                    </div>
+
+                    <div id="approval-actions" class="approval-actions">
+                        <button type="button" id="approve-button"
+                                class="approve-button">
+                            ✓ Approuver le calendrier
+                        </button>
+
+                        <button type="button" id="show-reject-button"
+                                class="reject-button">
+                            ✕ Rejeter le calendrier
+                        </button>
+                    </div>
+
+                    <div id="rejection-form" class="rejection-form hidden">
+                        <label for="rejection-reason">Motif du rejet *</label>
+                        <textarea id="rejection-reason" rows="3"
+                                  placeholder="Expliquez pourquoi vous rejetez ce calendrier..."></textarea>
+                        <button type="button" id="confirm-reject-button"
+                                class="reject-button">
+                            Confirmer le rejet
+                        </button>
+                    </div>
+
+                    <div id="decision-message" class="decision-message hidden"></div>
+                </div>
+            </section>
+
+            <div id="error-message" class="error-message hidden"></div>
+
+            <footer>
+                AI Marketing Campaign Planner · Projet Agentic AI · ENSET Mohammedia
+            </footer>
+
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

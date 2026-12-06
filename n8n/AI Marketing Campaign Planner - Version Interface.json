@@ -1,0 +1,789 @@
+{
+  "name": "AI Marketing Campaign Planner - Version Interface",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "78b020ef-6d5e-4e0f-ae8c-b1af91f514c0",
+              "name": "brand",
+              "value": "={{ $json.body.brand }}",
+              "type": "string"
+            },
+            {
+              "id": "e0539e59-73b9-464c-8c5a-f9cb3783134b",
+              "name": "industry",
+              "value": "={{ $json.body.industry }}",
+              "type": "string"
+            },
+            {
+              "id": "9ea8e3b0-aa73-4523-9c2a-762b602614dc",
+              "name": "product",
+              "value": "={{ $json.body.product }}",
+              "type": "string"
+            },
+            {
+              "id": "7e0353f2-6bf9-446e-8146-42b009ace7a0",
+              "name": "target_audience",
+              "value": "={{ $json.body.target_audience }}",
+              "type": "string"
+            },
+            {
+              "id": "744d6c6c-4c55-4b3d-9891-72078178494c",
+              "name": "objective",
+              "value": "={{ $json.body.objective }}",
+              "type": "string"
+            },
+            {
+              "id": "5a4b4853-71d9-45a3-970a-c65799bf66cd",
+              "name": "platforms",
+              "value": "={{ $json.body.platforms }}",
+              "type": "array"
+            },
+            {
+              "id": "d9f68ce8-8c08-4d1e-ac2e-3aa067e7cf12",
+              "name": "campaign_duration",
+              "value": "={{ $json.body.campaign_duration }}",
+              "type": "string"
+            },
+            {
+              "id": "eedcc5dc-5fc1-4f69-a1bb-32f7b55790d2",
+              "name": "tone",
+              "value": "={{ $json.body.tone }}",
+              "type": "string"
+            },
+            {
+              "id": "3e8c524d-9a98-4eb9-8658-e2d64b19d372",
+              "name": "budget",
+              "value": "={{ Number($json.body.budget) }}",
+              "type": "number"
+            },
+            {
+              "id": "8ea4a9e7-3fe9-4501-ad28-69b96028c59a",
+              "name": "publication_frequency",
+              "value": "={{ $json.body.publication_frequency }}",
+              "type": "string"
+            },
+            {
+              "id": "47d9cd54-e91a-4ff0-8d71-e5ff50017740",
+              "name": "campaign_start_date",
+              "value": "={{ $json.body.campaign_start_date }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0d64e0a3-750e-4b04-9f10-e4104044cd6c",
+      "name": "Edit Fields - Brief marketing",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Planification déterministe : n8n calcule les dates,\n// l'IA crée les contenus.\n\nconst brief = $input.first().json;\n\n// 1. Récupération des paramètres de campagne\nconst duration = Number(\n  String(brief.campaign_duration).match(/\\d+/)?.[0] || 30\n);\n\nconst frequency = Number(\n  String(brief.publication_frequency).match(/\\d+/)?.[0] || 3\n);\n\nconst startDate = brief.campaign_start_date;\n\nif (\n  !Number.isFinite(duration) ||\n  duration < 1 ||\n  !Number.isFinite(frequency) ||\n  frequency < 1\n) {\n  throw new Error(\"La durée ou la fréquence de publication est invalide.\");\n}\n\nif (\n  !startDate ||\n  !/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate) ||\n  new Date(startDate + \"T00:00:00.000Z\").toISOString().slice(0, 10) !== startDate\n) {\n  throw new Error(\"La date de début de campagne est invalide.\");\n}\n\n// 2. Calcul du nombre de publications\nconst count = Math.max(\n  1,\n  Math.round(frequency * duration / 7)\n);\n\nif (count > duration) {\n  throw new Error(\"La fréquence demandée est trop élevée pour cette durée.\");\n}\n\n// 3. Génération des jours initialement prévus\nconst originalDays = [];\n\nif (count === 1) {\n  originalDays.push(1);\n} else {\n  for (let i = 0; i < count; i++) {\n    originalDays.push(\n      Math.round(i * (duration - 1) / (count - 1)) + 1\n    );\n  }\n}\n\n// 4. Récupération des jours fériés\nconst holidays = Array.isArray(brief.holidays)\n  ? brief.holidays\n  : [];\n\nconst holidayMap = new Map(\n  holidays.map(holiday => [\n    holiday.date,\n    holiday.name\n  ])\n);\n\n// 5. Fonctions de conversion des dates\nconst start = new Date(startDate + \"T00:00:00.000Z\");\n\nfunction getDateFromDay(day) {\n  const date = new Date(start);\n  date.setUTCDate(date.getUTCDate() + day - 1);\n  return date.toISOString().slice(0, 10);\n}\n\n// 6. Ajustement des publications qui tombent un jour férié\nconst publicationDays = [];\nconst holidayAdjustments = [];\n\nfor (let i = 0; i < originalDays.length; i++) {\n  const desiredDay = originalDays[i];\n  const remaining = originalDays.length - i - 1;\n\n  // On réserve suffisamment de jours pour les publications restantes.\n  const minDay = publicationDays.length\n    ? publicationDays[publicationDays.length - 1] + 1\n    : 1;\n\n  const maxDay = duration - remaining;\n\n  const candidates = [];\n\n  for (let day = minDay; day <= maxDay; day++) {\n    const date = getDateFromDay(day);\n\n    if (!holidayMap.has(date)) {\n      candidates.push(day);\n    }\n  }\n\n  // On choisit le jour disponible le plus proche du jour initial.\n  candidates.sort((a, b) => {\n    const distanceA = Math.abs(a - desiredDay);\n    const distanceB = Math.abs(b - desiredDay);\n\n    if (distanceA !== distanceB) {\n      return distanceA - distanceB;\n    }\n\n    return a - b;\n  });\n\n  if (candidates.length === 0) {\n    throw new Error(\n      \"Impossible de trouver suffisamment de jours disponibles sans jour férié.\"\n    );\n  }\n\n  const selectedDay = candidates[0];\n\n  publicationDays.push(selectedDay);\n\n  if (selectedDay !== desiredDay) {\n    holidayAdjustments.push({\n      original_day: desiredDay,\n      original_date: getDateFromDay(desiredDay),\n      new_day: selectedDay,\n      new_date: getDateFromDay(selectedDay),\n      reason: holidayMap.get(getDateFromDay(desiredDay))\n        ? \"Jour férié : \" + holidayMap.get(getDateFromDay(desiredDay))\n        : \"Ajustement nécessaire pour conserver le calendrier.\"\n    });\n  }\n}\n\n// 7. Calcul des dates définitives\nconst publicationDates = publicationDays.map(day => ({\n  day,\n  date: getDateFromDay(day)\n}));\n\n// 8. Retour du brief enrichi\nreturn [{\n  json: {\n    ...brief,\n    duration_days: duration,\n    publications_per_week: frequency,\n    expected_publication_count: count,\n    publication_days: publicationDays,\n    publication_dates: publicationDates,\n    holiday_adjustments: holidayAdjustments\n  }\n}];"
+      },
+      "id": "b4939983-2d52-4c5d-bd1f-ab97624dd795",
+      "name": "Plan publication schedule",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  model: 'llama3.2:latest',\n  stream: false,\n  format: 'json',\n  messages: [\n    {\n      role: \"system\",\n      content: `Tu es un directeur artistique et expert senior en marketing digital, community management et stratégie de contenu pour les grandes marques.\n\nTu dois créer des calendriers éditoriaux professionnels, créatifs, variés et directement exploitables par une équipe marketing.\n\nTu ne dois jamais produire des publications génériques, répétitives ou de simples reformulations du brief.\n\nTu dois respecter strictement les données de planification fournies par n8n.\n\nTu réponds exclusivement avec un objet JSON valide, sans Markdown ni explication.`\n    },\n    {\n      role: \"user\",\n      content:\n        \"BRIEF MARKETING ET PLANIFICATION OFFICIELLE :\\n\" +\n        JSON.stringify($json) +\n\n        \"\\n\\nMISSION :\\n\" +\n        \"Crée exactement une publication pour chaque élément de publication_dates, dans le même ordre.\\n\" +\n\n        \"\\n\\nEXIGENCE CRÉATIVE :\\n\" +\n        \"Chaque publication doit présenter une idée créative originale et distincte.\\n\" +\n        \"Imagine que tu travailles pour une grande marque avec une véritable équipe de création.\\n\" +\n        \"Évite les formulations génériques comme 'Découvrez notre sélection de produits'.\\n\" +\n        \"Ne répète pas les mêmes accroches, concepts, captions ou appels à l'action.\\n\" +\n        \"Chaque publication doit avoir un angle éditorial différent.\\n\" +\n        \"Varie les approches : storytelling, conseils pratiques, mise en situation, humour léger, découverte, inspiration, interaction avec la communauté et valorisation des produits.\\n\" +\n\n        \"\\n\\nCONTENU OBLIGATOIRE DE CHAQUE PUBLICATION :\\n\" +\n        \"1. day : jour exact fourni par n8n.\\n\" +\n        \"2. date : date exacte fournie par n8n.\\n\" +\n        \"3. platform : plateforme autorisée.\\n\" +\n        \"4. format : Reel, carrousel, photo ou story.\\n\" +\n        \"5. content_pillar : pilier de contenu.\\n\" +\n        \"6. topic : titre attractif et précis.\\n\" +\n        \"7. creative_concept : description du concept créatif original.\\n\" +\n        \"8. hook : phrase d'accroche qui attire immédiatement l'attention.\\n\" +\n        \"9. visual_idea : idée visuelle adaptée au format et à la plateforme.\\n\" +\n        \"10. visual_direction : description détaillée de la réalisation visuelle.\\n\" +\n        \"11. caption : texte marketing naturel, engageant et prêt à publier.\\n\" +\n        \"12. hashtags : tableau de hashtags pertinents, chaque hashtag commençant par #.\\n\" +\n        \"13. call_to_action : appel à l'action clair et varié.\\n\" +\n        \"14. objective : objectif marketing précis.\\n\" +\n        \"15. status : pending_approval.\\n\" +\n\n        \"\\n\\nDIRECTIVES VISUELLES SELON LE FORMAT :\\n\" +\n        \"- Reel : proposer un scénario avec plusieurs scènes, les actions, les plans et le texte à afficher à l'écran.\\n\" +\n        \"- Carrousel : détailler le contenu de chaque diapositive, avec une première diapositive accrocheuse et une dernière avec un appel à l'action.\\n\" +\n        \"- Photo : décrire la composition, le sujet principal, le décor, la lumière et le texte éventuel à intégrer.\\n\" +\n        \"- Story : proposer une séquence de plusieurs écrans avec interactions possibles, question, sondage ou appel à l'action.\\n\" +\n\n        \"\\n\\nRÈGLES MARKETING :\\n\" +\n        \"- Adapter le vocabulaire et le style à chaque plateforme.\\n\" +\n        \"- Utiliser un français naturel, fluide et professionnel.\\n\" +\n        \"- Adapter les idées au secteur, au public cible, au produit et au ton du brief.\\n\" +\n        \"- Privilégier des idées réalisables par une équipe de communication.\\n\" +\n        \"- Rédiger des captions suffisamment développées, avec une vraie valeur pour le public.\\n\" +\n        \"- Utiliser des hashtags pertinents, sans les coller les uns aux autres.\\n\" +\n        \"- Varier les appels à l'action.\\n\" +\n        \"- Ne pas répéter une même idée sous des titres différents.\\n\" +\n\n        \"\\n\\nFIABILITÉ :\\n\" +\n        \"N'invente aucun prix, promotion, réduction, disponibilité, caractéristique produit, adresse ou avantage commercial absent du brief.\\n\" +\n        \"Ne présente pas une offre commerciale comme réelle si elle n'est pas mentionnée dans le brief.\\n\" +\n\n        \"\\n\\nCONTRAINTES DE PLANIFICATION :\\n\" +\n        \"Le nombre exact de publications est \" +\n        $json.publication_dates.length + \".\\n\" +\n        \"Respecte exactement les jours et dates de publication_dates.\\n\" +\n        \"N'ajoute aucune date et n'en supprime aucune.\\n\" +\n        \"Utilise uniquement les plateformes du brief.\\n\" +\n        \"Utilise uniquement les formats Reel, carrousel, photo et story.\\n\" +\n        \"La durée duration_days doit être exactement \" +\n        $json.duration_days + \".\\n\" +\n        \"approval_required doit être le booléen true.\\n\" +\n        \"Chaque statut doit être exactement pending_approval.\\n\" +\n\n        \"\\n\\nFORMAT JSON OBLIGATOIRE :\\n\" +\n        \"Retourne uniquement un objet JSON contenant exactement les propriétés racine : campaign_name, brand, duration_days, strategy, content_calendar et approval_required.\\n\" +\n        \"content_calendar doit contenir exactement \" +\n        $json.publication_dates.length +\n        \" publications.\\n\" +\n        \"Chaque publication doit contenir tous les champs obligatoires décrits dans la mission.\\n\" +\n        \"Les hashtags doivent être un tableau de chaînes de caractères.\\n\" +\n        \"Ne retourne aucune propriété validation ou metadata.\"\n    }\n  ]\n} }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "a058f467-8047-4dda-a4cd-3e5223958a08",
+      "name": "HTTP Request - Generate with Ollama",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1056,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst raw = response.message?.content;\n\nconst brief = $(\"Edit Fields - Brief marketing\").first().json;\nconst plan = $(\"Plan publication schedule\").first().json;\n\nconst expectedDates = plan.publication_dates || [];\nconst expectedDays = plan.publication_days || expectedDates.map(item => item.day);\nconst expectedCount = expectedDates.length;\nconst duration = plan.duration_days;\n\nif (!raw) {\n  return [{\n    json: {\n      validation: {\n        valid: false,\n        errors: [\"Réponse Ollama introuvable.\"]\n      }\n    }\n  }];\n}\n\nlet campaign;\n\ntry {\n  campaign = JSON.parse(raw);\n} catch (error) {\n  return [{\n    json: {\n      validation: {\n        valid: false,\n        errors: [\"La réponse de l'IA n'est pas un JSON valide.\"]\n      },\n      raw_response: raw\n    }\n  }];\n}\n\nconst originalPosts = Array.isArray(campaign.content_calendar)\n  ? campaign.content_calendar\n  : [];\n\nconst errors = [];\nconst warnings = [];\n\n// Vérifier que le modèle a généré suffisamment de contenus\nif (originalPosts.length < expectedCount) {\n  errors.push(\n    `Ollama a généré ${originalPosts.length} publications ; ${expectedCount} sont attendues.`\n  );\n}\n\n// Normaliser uniquement si le nombre de contenus est suffisant\nlet posts = originalPosts;\n\nif (originalPosts.length >= expectedCount) {\n\n  if (originalPosts.length > expectedCount) {\n    warnings.push(\n      `${originalPosts.length - expectedCount} publication(s) supplémentaire(s) ont été écartées.`\n    );\n  }\n\n  posts = originalPosts\n    .slice(0, expectedCount)\n    .map((post, index) => ({\n      ...post,\n      day: expectedDates[index].day,\n      date: expectedDates[index].date\n    }));\n}\n\n// Vérification des informations générales\nif (campaign.duration_days !== duration) {\n  errors.push(`La durée doit être de ${duration} jours.`);\n}\n\nif (campaign.approval_required !== true) {\n  errors.push(\"approval_required doit être true.\");\n}\n\nif (expectedDates.length !== expectedDays.length) {\n  errors.push(\"Le planning officiel de n8n est incohérent.\");\n}\n\n// Plateformes autorisées\nconst allowedPlatforms = Array.isArray(brief.platforms)\n  ? brief.platforms.map(x => String(x).trim().toLowerCase())\n  : String(brief.platforms || \"\")\n      .split(\",\")\n      .map(x => x.trim().toLowerCase())\n      .filter(Boolean);\n\n// Formats autorisés\nconst allowedFormats = [\"reel\", \"carrousel\", \"photo\", \"story\"];\n\nconst actualDays = [];\nconst actualDates = [];\n\n// Vérification de chaque publication\nfor (const [i, post] of posts.entries()) {\n  const n = i + 1;\n\n  if (\n    !Number.isInteger(post.day) ||\n    post.day < 1 ||\n    post.day > duration\n  ) {\n    errors.push(`Publication ${n} : jour invalide.`);\n  } else {\n    actualDays.push(post.day);\n\n    if (post.day !== expectedDays[i]) {\n      errors.push(`Publication ${n} : jour incorrect.`);\n    }\n  }\n\n  if (\n    typeof post.date !== \"string\" ||\n    !/^\\d{4}-\\d{2}-\\d{2}$/.test(post.date)\n  ) {\n    errors.push(`Publication ${n} : date absente ou format invalide.`);\n  } else {\n    actualDates.push(post.date);\n\n    if (post.date !== expectedDates[i]?.date) {\n      errors.push(`Publication ${n} : date incorrecte.`);\n    }\n  }\n\n  if (post.status !== \"pending_approval\") {\n    errors.push(\n      `Publication ${n} : statut incorrect, attendu pending_approval.`\n    );\n  }\n\n  if (\n    !allowedPlatforms.includes(\n      String(post.platform || \"\").trim().toLowerCase()\n    )\n  ) {\n    errors.push(`Publication ${n} : plateforme non autorisée.`);\n  }\n\n  if (\n    !allowedFormats.includes(\n      String(post.format || \"\").trim().toLowerCase()\n    )\n  ) {\n    errors.push(`Publication ${n} : format non autorisé.`);\n  }\n\n  for (const field of [\n    \"platform\",\n    \"format\",\n    \"content_pillar\",\n    \"topic\",\n    \"caption\",\n    \"hashtags\",\n    \"call_to_action\",\n    \"objective\"\n  ]) {\n    const value = post[field];\n\n    if (\n      value === undefined ||\n      value === null ||\n      value === \"\" ||\n      (Array.isArray(value) && value.length === 0)\n    ) {\n      errors.push(`Publication ${n} : champ ${field} manquant.`);\n    }\n  }\n}\n\n// Vérifier le nombre exact de publications\nif (posts.length !== expectedCount) {\n  errors.push(\n    `Le calendrier contient ${posts.length} publications ; ${expectedCount} sont attendues.`\n  );\n}\n\n// Vérifier l'ordre des jours\nif (JSON.stringify(actualDays) !== JSON.stringify(expectedDays)) {\n  errors.push(\n    \"Les jours de publication ne correspondent pas au calendrier officiel.\"\n  );\n}\n\n// Vérifier les doublons\nif (new Set(actualDays).size !== actualDays.length) {\n  errors.push(\"Plusieurs publications utilisent le même jour.\");\n}\n\nif (new Set(actualDates).size !== actualDates.length) {\n  errors.push(\"Plusieurs publications utilisent la même date.\");\n}\n\n// Vérifier les jours fériés\nconst holidayDates = new Set(\n  (plan.holidays || []).map(holiday => holiday.date)\n);\n\nfor (const [i, post] of posts.entries()) {\n  if (holidayDates.has(post.date)) {\n    errors.push(\n      `Publication ${i + 1} : la date ${post.date} correspond à un jour férié.`\n    );\n  }\n}\n\n// Résultat final\nreturn [{\n  json: {\n    ...campaign,\n    content_calendar: posts,\n    normalization: {\n      schedule_applied_by_n8n: true,\n      original_publication_count: originalPosts.length,\n      final_publication_count: posts.length,\n      warnings\n    },\n    validation: {\n      valid: errors.length === 0,\n      publication_count: posts.length,\n      expected_count: expectedCount,\n      expected_days: expectedDays,\n      expected_dates: expectedDates,\n      errors\n    }\n  }\n}];"
+      },
+      "id": "9892412c-ca6c-42f4-9c98-f295d28f8061",
+      "name": "Code - Validate generated calendar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        -64
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4a73ca44-fd2c-473c-9a49-9435dd56bc07",
+              "leftValue": "={{ $json.validation.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f56078a3-6098-4bbf-9ab9-ea49acaa1c46",
+      "name": "IF - Calendar valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1424,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  model: 'llama3.2:latest',\n  stream: false,\n  format: 'json',\n  messages: [\n    {\n      role: \"system\",\n      content: \"Tu es un agent de correction de calendriers éditoriaux. Ta mission est de produire un calendrier conforme à une liste de dates imposées. Tu ne dois jamais calculer toi-même les dates ni confondre la durée d'une campagne avec le nombre de publications. Retourne uniquement un JSON valide.\"\n    },\n    {\n      role: \"user\",\n      content:\n        \"CORRIGE LE CALENDRIER MARKETING.\\n\\n\" +\n\n        \"BRIEF INITIAL :\\n\" +\n        JSON.stringify($('Edit Fields - Brief marketing').first().json) +\n\n        \"\\n\\nCALENDRIER ACTUEL :\\n\" +\n        JSON.stringify($json.content_calendar || []) +\n\n        \"\\n\\nERREURS DÉTECTÉES :\\n\" +\n        JSON.stringify($json.validation?.errors || []) +\n\n        \"\\n\\nPLANIFICATION OFFICIELLE CALCULÉE PAR N8N :\\n\" +\n        JSON.stringify($('Plan publication schedule').first().json.publication_dates) +\n\n        \"\\n\\nRÈGLES STRICTES :\\n\" +\n        \"1. La durée de la campagne est de \" +\n        $('Plan publication schedule').first().json.duration_days +\n        \" jours. Cela ne signifie PAS qu'il faut créer \" +\n        $('Plan publication schedule').first().json.duration_days +\n        \" publications.\\n\" +\n\n        \"2. Le nombre exact de publications attendu est \" +\n        $('Plan publication schedule').first().json.publication_dates.length +\n        \".\\n\" +\n\n        \"3. Crée exactement une publication pour chaque élément de la planification officielle.\\n\" +\n        \"4. Respecte exactement chaque valeur day et date fournie par N8N.\\n\" +\n        \"5. N'ajoute aucune date et ne supprime aucune date.\\n\" +\n        \"6. Chaque publication doit contenir : day, date, platform, format, content_pillar, topic, caption, hashtags, call_to_action, objective et status.\\n\" +\n        \"7. Les plateformes doivent appartenir au brief initial.\\n\" +\n        \"8. Les formats autorisés sont Reel, carrousel, photo et story.\\n\" +\n        \"9. Chaque status doit être exactement pending_approval.\\n\" +\n        \"10. approval_required doit être true.\\n\" +\n        \"11. duration_days doit être exactement \" +\n        $('Plan publication schedule').first().json.duration_days +\n        \".\\n\" +\n        \"12. N'invente aucune caractéristique du produit ni aucune information absente du brief.\\n\" +\n        \"13. Réutilise les contenus déjà valides et complète ou corrige uniquement ce qui est nécessaire.\\n\" +\n\n        \"\\n\\nFORMAT DE SORTIE OBLIGATOIRE :\\n\" +\n        \"Retourne uniquement un objet JSON contenant campaign_name, brand, duration_days, strategy, content_calendar et approval_required.\\n\" +\n        \"content_calendar doit contenir exactement \" +\n        $('Plan publication schedule').first().json.publication_dates.length +\n        \" publications, dans le même ordre que la planification officielle.\\n\" +\n        \"Ne retourne pas de propriété validation ni metadata.\"\n    }\n  ]\n} }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "0ef62aea-68ec-483e-afb1-341284e891f7",
+      "name": "HTTP Request - Correct with Ollama",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1408,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst raw = response.message?.content;\n\nconst brief = $(\"Edit Fields - Brief marketing\").first().json;\nconst plan = $(\"Plan publication schedule\").first().json;\n\nconst errors = [];\nconst warnings = [];\n\nif (!raw) {\n  return [{\n    json: {\n      validation: {\n        valid: false,\n        errors: [\"Réponse Ollama introuvable.\"]\n      }\n    }\n  }];\n}\n\nlet campaign;\n\ntry {\n  campaign = JSON.parse(raw);\n} catch (error) {\n  return [{\n    json: {\n      validation: {\n        valid: false,\n        errors: [\"La réponse de l'IA n'est pas un JSON valide.\"]\n      },\n      raw_response: raw\n    }\n  }];\n}\n\n// Récupération du planning officiel\nconst expectedDates = Array.isArray(plan.publication_dates)\n  ? plan.publication_dates\n  : [];\n\nconst expectedDays = Array.isArray(plan.publication_days)\n  ? plan.publication_days\n  : expectedDates.map(item => item.day);\n\nconst expectedCount = expectedDates.length;\nconst duration = Number(plan.duration_days);\n\n// Récupération des publications générées\nconst originalPosts = Array.isArray(campaign.content_calendar)\n  ? campaign.content_calendar\n  : [];\n\nlet posts = originalPosts;\n\n// Refuser si le modèle a généré trop peu de contenus\nif (originalPosts.length < expectedCount) {\n  errors.push(\n    `Ollama a généré ${originalPosts.length} publications ; ${expectedCount} sont attendues.`\n  );\n}\n\n// Normalisation du calendrier\nif (originalPosts.length >= expectedCount) {\n\n  if (originalPosts.length > expectedCount) {\n    warnings.push(\n      `${originalPosts.length - expectedCount} publication(s) supplémentaire(s) ont été écartées.`\n    );\n  }\n\n  posts = originalPosts\n    .slice(0, expectedCount)\n    .map((post, index) => ({\n      ...post,\n      day: expectedDates[index].day,\n      date: expectedDates[index].date\n    }));\n}\n\n// Plateformes autorisées\nconst platforms = (\n  Array.isArray(brief.platforms)\n    ? brief.platforms\n    : String(brief.platforms || \"\").split(\",\")\n).map(x => String(x).trim().toLowerCase());\n\n// Formats autorisés\nconst formats = [\"reel\", \"carrousel\", \"photo\", \"story\"];\n\n// Jours fériés\nconst holidays = Array.isArray(plan.holidays)\n  ? plan.holidays\n  : [];\n\nconst holidayDates = new Set(\n  holidays.map(h => String(h.date || \"\"))\n);\n\n// Vérification des informations générales\nif (campaign.duration_days !== duration) {\n  errors.push(`La durée doit être de ${duration} jours.`);\n}\n\nif (campaign.approval_required !== true) {\n  errors.push(\"approval_required doit être true.\");\n}\n\nif (expectedDates.length !== expectedDays.length) {\n  errors.push(\"Le planning officiel de n8n est incohérent.\");\n}\n\n// Vérification des publications\nconst actualDays = [];\nconst actualDates = [];\n\nfor (const [i, post] of posts.entries()) {\n  const n = i + 1;\n  const expected = expectedDates[i];\n\n  if (!post || typeof post !== \"object\" || Array.isArray(post)) {\n    errors.push(`Publication ${n} : objet invalide.`);\n    continue;\n  }\n\n  // Vérification du jour\n  if (\n    !Number.isInteger(post.day) ||\n    post.day < 1 ||\n    post.day > duration\n  ) {\n    errors.push(`Publication ${n} : jour invalide.`);\n  } else {\n    actualDays.push(post.day);\n  }\n\n  if (!expected) {\n    errors.push(`Publication ${n} : aucune date de référence correspondante.`);\n  } else {\n    if (post.day !== expected.day) {\n      errors.push(`Publication ${n} : jour incorrect.`);\n    }\n\n    if (post.date !== expected.date) {\n      errors.push(`Publication ${n} : date incorrecte.`);\n    }\n  }\n\n  // Vérification de la date\n  if (\n    typeof post.date !== \"string\" ||\n    !/^\\d{4}-\\d{2}-\\d{2}$/.test(post.date) ||\n    Number.isNaN(Date.parse(post.date + \"T00:00:00Z\"))\n  ) {\n    errors.push(`Publication ${n} : date invalide.`);\n  } else {\n    actualDates.push(post.date);\n\n    if (holidayDates.has(post.date)) {\n      errors.push(\n        `Publication ${n} : la date ${post.date} correspond à un jour férié.`\n      );\n    }\n  }\n\n  // Vérification du statut\n  if (post.status !== \"pending_approval\") {\n    errors.push(\n      `Publication ${n} : statut incorrect, attendu pending_approval.`\n    );\n  }\n\n  // Vérification de la plateforme\n  if (\n    !platforms.includes(\n      String(post.platform || \"\").trim().toLowerCase()\n    )\n  ) {\n    errors.push(`Publication ${n} : plateforme non autorisée.`);\n  }\n\n  // Vérification du format\n  if (\n    !formats.includes(\n      String(post.format || \"\").trim().toLowerCase()\n    )\n  ) {\n    errors.push(`Publication ${n} : format non autorisé.`);\n  }\n\n  // Vérification des champs obligatoires\n  for (const field of [\n    \"platform\",\n    \"format\",\n    \"content_pillar\",\n    \"topic\",\n    \"caption\",\n    \"hashtags\",\n    \"call_to_action\",\n    \"objective\"\n  ]) {\n    const value = post[field];\n\n    if (\n      value === undefined ||\n      value === null ||\n      value === \"\" ||\n      (Array.isArray(value) && value.length === 0)\n    ) {\n      errors.push(`Publication ${n} : champ ${field} manquant.`);\n    }\n  }\n}\n\n// Vérification du nombre exact\nif (posts.length !== expectedCount) {\n  errors.push(\n    `Le calendrier contient ${posts.length} publications ; ${expectedCount} sont attendues.`\n  );\n}\n\n// Vérification de l'ordre et des doublons\nif (JSON.stringify(actualDays) !== JSON.stringify(expectedDays)) {\n  errors.push(\n    \"Les jours de publication ne correspondent pas au planning officiel.\"\n  );\n}\n\nif (new Set(actualDays).size !== actualDays.length) {\n  errors.push(\"Plusieurs publications utilisent le même jour.\");\n}\n\nif (new Set(actualDates).size !== actualDates.length) {\n  errors.push(\"Plusieurs publications utilisent la même date.\");\n}\n\nif (actualDays.some((day, i) => i > 0 && day <= actualDays[i - 1])) {\n  errors.push(\"Les publications ne sont pas classées par ordre chronologique.\");\n}\n\n// Résultat final\nreturn [{\n  json: {\n    ...campaign,\n    content_calendar: posts,\n    normalization: {\n      schedule_applied_by_n8n: true,\n      original_publication_count: originalPosts.length,\n      final_publication_count: posts.length,\n      warnings\n    },\n    validation: {\n      valid: errors.length === 0,\n      publication_count: posts.length,\n      expected_count: expectedCount,\n      expected_days: expectedDays,\n      expected_dates: expectedDates,\n      errors\n    }\n  }\n}];"
+      },
+      "id": "1aa6d6a8-2e46-488a-b3da-44cbbf98a6c3",
+      "name": "Code - Validate corrected calendar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1eb5afac-b12e-4f59-ab38-cfa267e0911f",
+              "leftValue": "={{ $json.validation.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4fe69904-1834-4cf3-8e76-5bffaf660588",
+      "name": "IF - Corrected calendar valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1888,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cb0a0b6e-f31e-4ed1-8484-f6377a42e53d",
+              "name": "campaign_name",
+              "value": "={{ $json.campaign_name }}",
+              "type": "string"
+            },
+            {
+              "id": "df788262-9186-4321-a5fc-cad712eef901",
+              "name": "content_calendar",
+              "value": "={{ JSON.stringify($json.content_calendar, null, 2) }}",
+              "type": "string"
+            },
+            {
+              "id": "ec24d7e8-5349-4e3b-b6c2-3c941533f167",
+              "name": "approval_required",
+              "value": "={{ $json.approval_required }}",
+              "type": "boolean"
+            },
+            {
+              "id": "9f5fbdb9-3ec9-4a33-9a92-20c15886ac90",
+              "name": "validation",
+              "value": "={{ $json.validation }}",
+              "type": "object"
+            },
+            {
+              "id": "6e60a3a9-fd2e-4e9d-814d-70cd8df64c71",
+              "name": "approval_link",
+              "value": "={{ $execution.resumeUrl }}",
+              "type": "string"
+            },
+            {
+              "id": "a4800c94-84b9-42f0-928e-6a7fcf265f4c",
+              "name": "decision",
+              "value": "pending",
+              "type": "string"
+            },
+            {
+              "id": "b9248abf-ae78-4471-9d47-5f2490c77cb6",
+              "name": "approve_link",
+              "value": "={{ $execution.resumeUrl + ($execution.resumeUrl.includes('?') ? '&' : '?') + 'decision=approve' }}",
+              "type": "string"
+            },
+            {
+              "id": "651683cc-1898-416a-a55f-369db4dd6e0b",
+              "name": "reject_link",
+              "value": "={{ $execution.resumeUrl + ($execution.resumeUrl.includes('?') ? '&' : '?') + 'decision=reject' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "056e2a5d-4616-4803-841a-74c62fbc9016",
+      "name": "Edit Fields - Approval preview",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2128,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": {}
+      },
+      "id": "d80216ee-1a35-4a71-851c-e9198097ab35",
+      "name": "Wait - Human approval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2592,
+        0
+      ],
+      "webhookId": "49e3ebf7-6087-449e-be83-5c1d82121741"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nreturn [{\n  json: {\n    success: false,\n    approval_status: \"not_approved\",\n    campaign_name: item.campaign_name || null,\n    validation: item.validation || null,\n    message: \"Le calendrier n'a pas passé les contrôles. Aucune approbation n'a été effectuée.\"\n  }\n}];"
+      },
+      "id": "42158c3a-f8fe-4d5b-b367-ca19d1904b01",
+      "name": "Code - Report validation failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2128,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate-campaign",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "http://localhost:8080"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        16,
+        96
+      ],
+      "id": "f15d9d56-ada0-47d4-adf7-93ef07d945cb",
+      "name": "Webhook - Receive Marketing Brief",
+      "webhookId": "9ede46ca-2929-4f3d-8c95-8529cd697f99"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://nagerholidays.com/api/v4/Holidays/MA/' + new Date($('Edit Fields - Brief marketing').first().json.campaign_start_date + 'T12:00:00').getFullYear() }}",
+        "options": {
+          "response": {
+            "response": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        336
+      ],
+      "id": "15e3959f-79fb-4333-bda5-d11ce6efd7c6",
+      "name": "HTTP Request - Moroccan Holidays"
+    },
+    {
+      "parameters": {
+        "jsCode": "const brief = $('Edit Fields - Brief marketing').first().json;\n\nconst holidays = $input.all().map(item => item.json);\n\nreturn [\n  {\n    json: {\n      ...brief,\n      holidays_2026: holidays\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        336
+      ],
+      "id": "9bd0d6d9-7459-457f-b99f-e225c464987d",
+      "name": "Code - Merge Brief and Holidays"
+    },
+    {
+      "parameters": {
+        "jsCode": "const brief = $('Edit Fields - Brief marketing').first().json;\n\nconst holidays2026 = $('Code - Merge Brief and Holidays')\n  .first()\n  .json.holidays_2026;\n\nconst holidays2027 = $('HTTP Request - Moroccan Holidays 2027')\n  .all()\n  .map(item => item.json);\n\nconst allHolidays = [\n  ...holidays2026,\n  ...holidays2027\n];\n\nreturn [\n  {\n    json: {\n      ...brief,\n      holidays: allHolidays\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        144
+      ],
+      "id": "95cf0cba-e5b8-4fd3-9923-12f69da93793",
+      "name": "Code - Merge All Holidays"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://nagerholidays.com/api/v4/Holidays/MA/' + (new Date($('Edit Fields - Brief marketing').first().json.campaign_start_date + 'T12:00:00').getFullYear() + 1) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        576,
+        336
+      ],
+      "id": "f5b5ff03-d7d1-4d3e-beeb-5a2930ef539e",
+      "name": "HTTP Request - Moroccan Holidays 2027"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\n// Valeur transmise par le webhook de reprise\nconst query = data.query || {};\nconst body = data.body || {};\n\nconst decision = String(\n  query.decision || body.decision || \"\"\n).toLowerCase();\n\nconst rejectionReason = String(\n  query.rejection_reason || body.rejection_reason || \"\"\n).trim();\n\nif (![\"approve\", \"reject\"].includes(decision)) {\n  throw new Error(\n    \"Décision absente ou invalide. Valeurs acceptées : approve ou reject.\"\n  );\n}\n\nif (decision === \"reject\" && !rejectionReason) {\n  throw new Error(\n    \"Un motif est obligatoire pour rejeter le calendrier.\"\n  );\n}\n\nreturn [{\n  json: {\n    ...data,\n    decision,\n    rejection_reason: rejectionReason || null\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2768,
+        144
+      ],
+      "id": "defdf10f-af7b-4ac3-8c6b-23c1943f8b95",
+      "name": "Code - Read approval decision"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst data = $input.first().json;\n\n// Récupérer la décision transmise au webhook de reprise\nconst decision = String(data.decision || \"approve\").toLowerCase();\n\nif (![\"approve\", \"reject\"].includes(decision)) {\n  throw new Error(\"Décision invalide : utilisez approve ou reject.\");\n}\n\nconst now = new Date().toISOString();\n\nif (decision === \"approve\") {\n  return [{\n    json: {\n      ...data,\n      approval_status: \"approved\",\n      approved_at: now,\n      rejection_reason: null,\n      message: \"Le calendrier marketing a été approuvé.\"\n    }\n  }];\n}\n\nconst reason = String(data.rejection_reason || \"\").trim();\n\nif (!reason) {\n  throw new Error(\"Un motif est obligatoire pour rejeter le calendrier.\");\n}\n\nreturn [{\n  json: {\n    ...data,\n    approval_status: \"rejected\",\n    rejected_at: now,\n    rejection_reason: reason,\n    message: \"Le calendrier marketing a été rejeté.\"\n  }\n}];\n"
+      },
+      "id": "8dc24225-1bcb-4a16-b3bf-110cce97d513",
+      "name": "Code - Mark as approved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2928,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4bd04d8c-aed9-4913-88d3-c5d53b6e87a7",
+              "leftValue": "={{ $json.approval_status }}",
+              "rightValue": "approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3152,
+        0
+      ],
+      "id": "2ba69cc7-fc20-406d-ae9b-c7aee4394b4b",
+      "name": "IF - Campaign approved?"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2352,
+        0
+      ],
+      "id": "24dce6b2-0329-4582-b2f0-f5108942eaf4",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3af37e2b-f29e-40d7-81c7-358df529298a",
+              "name": "status",
+              "value": "rejected",
+              "type": "string"
+            },
+            {
+              "id": "521ada70-1916-4f93-a97e-a4e16ac675f3",
+              "name": "message",
+              "value": "Le calendrier marketing a été rejeté.",
+              "type": "string"
+            },
+            {
+              "id": "178d6d09-6a49-405b-a1a9-6a974428ff0b",
+              "name": "rejection_reason",
+              "value": "={{ $json.rejection_reason }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3376,
+        96
+      ],
+      "id": "96262cab-c031-40d4-86d7-4b87a399b3f5",
+      "name": "Edit Fields - Rejection result"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "74f7157c-afcd-4c37-bd42-8b3e16c54acc",
+              "name": "status",
+              "value": "approved",
+              "type": "string"
+            },
+            {
+              "id": "860a865b-1626-48d4-8b41-d880977fc316",
+              "name": "message",
+              "value": "Le calendrier marketing a été approuvé.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3376,
+        -80
+      ],
+      "id": "bde6fc2c-e562-4652-a9fb-c35713636de9",
+      "name": "Edit Fields - Approval result"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Edit Fields - Brief marketing": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Moroccan Holidays",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan publication schedule": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Generate with Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Generate with Ollama": {
+      "main": [
+        [
+          {
+            "node": "Code - Validate generated calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Validate generated calendar": {
+      "main": [
+        [
+          {
+            "node": "IF - Calendar valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Calendar valid?": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields - Approval preview",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request - Correct with Ollama",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Correct with Ollama": {
+      "main": [
+        [
+          {
+            "node": "Code - Validate corrected calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Validate corrected calendar": {
+      "main": [
+        [
+          {
+            "node": "IF - Corrected calendar valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Corrected calendar valid?": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields - Approval preview",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code - Report validation failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields - Approval preview": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait - Human approval": {
+      "main": [
+        [
+          {
+            "node": "Code - Read approval decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook - Receive Marketing Brief": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields - Brief marketing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Moroccan Holidays": {
+      "main": [
+        [
+          {
+            "node": "Code - Merge Brief and Holidays",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Merge Brief and Holidays": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Moroccan Holidays 2027",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Moroccan Holidays 2027": {
+      "main": [
+        [
+          {
+            "node": "Code - Merge All Holidays",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Merge All Holidays": {
+      "main": [
+        [
+          {
+            "node": "Plan publication schedule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Read approval decision": {
+      "main": [
+        [
+          {
+            "node": "Code - Mark as approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Mark as approved": {
+      "main": [
+        [
+          {
+            "node": "IF - Campaign approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        [
+          {
+            "node": "Wait - Human approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Campaign approved?": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields - Approval result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields - Rejection result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "be9bfddd-e5e3-4e7d-b2fc-3ba8a96a6737",
+  "meta": {
+    "instanceId": "2457fb28f36db7aeed05dcabae0870970ae72af7c5edf6e68d018f291555bfea"
+  },
+  "nodeGroups": [],
+  "id": "xTLKzQlMgttSCCgI",
+  "tags": []
+}

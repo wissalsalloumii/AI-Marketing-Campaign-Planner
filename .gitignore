@@ -1,0 +1,17 @@
+# Sauvegardes et données locales
+backups/
+data/
+*.sqlite
+*.db
+
+# Configuration locale et secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dépendances et fichiers système
+node_modules/
+.DS_Store
+__pycache__/
