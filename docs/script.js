@@ -3,7 +3,7 @@
    Connexion à n8n et gestion des validations
 ========================================== */
 
-const WEBHOOK_URL = "http://localhost:5678/webhook/generate-campaign";
+const WEBHOOK_URL = "https://won-signing-oxford-minnesota.trycloudflare.com/webhook/generate-campaign";
 
 const campaignForm = document.getElementById("campaign-form");
 const generateButton = document.getElementById("generate-button");
