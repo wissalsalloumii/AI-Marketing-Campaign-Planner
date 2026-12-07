@@ -11,6 +11,8 @@ services:
       - GENERIC_TIMEZONE=Africa/Casablanca
       - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
       - N8N_RUNNERS_ENABLED=true
+      - WEBHOOK_URL=http://localhost:5678/
+      - N8N_PROXY_HOPS=1
     volumes:
       - n8n_data:/home/node/.n8n
 

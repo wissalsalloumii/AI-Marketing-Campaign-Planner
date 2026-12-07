@@ -3,7 +3,7 @@
    Connexion à n8n et gestion des validations
 ========================================== */
 
-const WEBHOOK_URL = "https://won-signing-oxford-minnesota.trycloudflare.com/webhook/generate-campaign";
+const WEBHOOK_URL = "http://localhost:5678/webhook/generate-campaign";
 
 const campaignForm = document.getElementById("campaign-form");
 const generateButton = document.getElementById("generate-button");
@@ -145,7 +145,9 @@ campaignForm.addEventListener("submit", async event => {
             throw new Error(`Erreur HTTP ${response.status}.`);
         }
 
-        const result = await response.json();
+        const responseText = await response.text();
+        console.log("Réponse reçue de n8n :", response.status, response.headers.get("content-type"), responseText);
+        const result = JSON.parse(responseText);
 
         console.log("Réponse brute de n8n :", result);
 
