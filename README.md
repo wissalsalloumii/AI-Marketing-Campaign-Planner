@@ -2,7 +2,7 @@
 
 An AI-powered marketing campaign planning system that automates the creation, scheduling, validation, and human approval of social media content calendars.
 
-Built with **n8n, Ollama, Llama 3.2, Docker, and JavaScript**, this project combines AI content generation with workflow automation and human-in-the-loop decision-making.
+Built with **n8n, Ollama, Llama 3.2, Docker, HTML, CSS, and JavaScript**, this project combines AI-powered content generation with workflow automation and human-in-the-loop decision-making.
 
 ## Overview
 
@@ -10,7 +10,7 @@ Planning a social media campaign requires time, organization, and coordination b
 
 The AI Marketing Campaign Planner aims to simplify this process by generating a structured marketing calendar from a user-provided brief.
 
-The system uses an AI model to propose content, while n8n orchestrates the workflow, retrieves Moroccan public holidays, validates the generated calendar, and manages human approval or rejection.
+The system uses a locally hosted AI model to generate content, while n8n orchestrates the workflow, retrieves Moroccan public holidays, validates the generated calendar, and manages human approval or rejection.
 
 ## Key Features
 
@@ -25,7 +25,7 @@ The system uses an AI model to propose content, while n8n orchestrates the workf
 
 ## System Architecture
 
-The application consists of three main components:
+The application consists of three main components.
 
 ### 1. Frontend
 
@@ -34,6 +34,8 @@ A web interface developed with:
 - HTML5
 - CSS3
 - JavaScript
+
+The frontend is located in the `docs/` directory.
 
 It allows users to submit marketing briefs, view generated calendars, and approve or reject the proposed content.
 
@@ -73,7 +75,6 @@ The model is accessed through its HTTP API.
 | Nager.Date API | Public holiday information |
 | Git & GitHub | Version control and source code hosting |
 
-
 ## Installation and Setup
 
 ### Prerequisites
@@ -111,10 +112,10 @@ Download the model:
 ollama pull llama3.2
 ```
 
-Start the Ollama server:
+Start the Ollama server if it is not already running:
 
 ```bash
-OLLAMA_HOST=0.0.0.0:11434 ollama serve
+ollama serve
 ```
 
 The n8n HTTP Request nodes use:
@@ -128,23 +129,30 @@ This address allows the n8n Docker container to communicate with Ollama running 
 ### 4. Import the n8n workflow
 
 1. Open n8n at http://localhost:5678.
-2. Import the JSON workflow located in the `n8n/` directory.
+2. Import the exported workflow JSON file from the `workflow/` directory.
 3. Verify the HTTP Request nodes and webhook configuration.
-4. Activate the workflow.
+4. Make sure Ollama is accessible from n8n.
+5. Activate the workflow.
 
 ### 5. Launch the frontend
 
-Open another Terminal window:
+Open another Terminal window from the project directory:
 
 ```bash
-python3 -m http.server 8080 --directory frontend
+python3 -m http.server 8000 --directory docs
 ```
 
 Open the application:
 
-http://localhost:8080
+http://localhost:8000
 
-Make sure the webhook URL and allowed origins match your local configuration.
+Make sure the webhook URL and allowed CORS origins match your local configuration.
+
+The frontend uses the following webhook endpoint:
+
+```text
+http://localhost:5678/webhook/generate-campaign
+```
 
 ## How It Works
 
@@ -166,7 +174,7 @@ The workflow checks whether the generated calendar respects the campaign constra
 
 **Step 5 — Correct Invalid Results**
 
-If validation fails, the workflow requests a corrected calendar from the AI model.
+If validation fails, the workflow requests a corrected calendar from the AI model and validates the result again.
 
 **Step 6 — Human Approval**
 
@@ -180,11 +188,19 @@ The workflow pauses while waiting for a decision. Once the user approves or reje
 
 This approach ensures that AI-generated content is not automatically treated as approved marketing content.
 
-## Current Limitations
+## Tests and Current Limitations
 
-- Content quality depends on the capabilities of the selected local AI model.
+The workflow has been tested with different publication frequencies:
+
+- **1 publication per week:** Calendar generation, validation, and human approval work successfully.
+- **2 publications per week:** Calendar generation, validation, and human approval work successfully.
+- **3 publications per week:** The local AI model encountered a token repetition limit during generation of a larger calendar.
+
+Other limitations include:
+
+- Content quality and creativity depend on the capabilities of the selected local AI model.
+- Generated content may sometimes be generic or repetitive.
 - The application currently runs in a local development environment.
-- Human approval is required before considering a calendar approved.
 - Automatic publishing to social media platforms is not implemented.
 - The system has not yet been deployed to a production environment.
 
@@ -192,6 +208,7 @@ This approach ensures that AI-generated content is not automatically treated as 
 
 - Evaluate stronger local and cloud-based AI models.
 - Improve creative diversity and content quality.
+- Optimize the generation of larger publication calendars.
 - Add campaign performance analytics.
 - Integrate social media publishing APIs.
 - Add campaign history and persistent storage.
